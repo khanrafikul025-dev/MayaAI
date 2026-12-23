@@ -1,0 +1,327 @@
+name: Build MayaAI APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate Maya AI Android Project
+        run: |
+          mkdir -p app/src/main/java/com/maya/ai
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "MayaAI"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.4.0' apply false
+              id 'org.jetbrains.kotlin.android' version '1.9.23' apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+          android {
+              namespace 'com.maya.ai'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.maya.ai"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          dependencies {
+              implementation 'androidx.core:core-ktx:1.13.1'
+              implementation 'androidx.appcompat:appcompat:1.7.0'
+              implementation 'com.google.android.material:material:1.12.0'
+              implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <application
+                  android:allowBackup="true"
+                  android:label="Maya AI"
+                  android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_neon_card.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#1A0B2E"/>
+              <stroke android:width="2dp" android:color="#B026FF"/>
+              <corners android:radius="18dp"/>
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_neon_btn.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <gradient android:startColor="#7B2CBF" android:endColor="#C77DFF" android:angle="0"/>
+              <corners android:radius="25dp"/>
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:background="#0B031A"
+              android:padding="16dp">
+
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Maya AI • Online"
+                  android:textColor="#FFFFFF"
+                  android:textSize="22sp"
+                  android:textStyle="bold"
+                  android:gravity="center"
+                  android:paddingBottom="12dp"/>
+
+              <TextView
+                  android:id="@+id/tvChat"
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1"
+                  android:background="@drawable/bg_neon_card"
+                  android:padding="16dp"
+                  android:text="Hello Rafikul! আমি Maya, তোমার AI Assistant! নিচের বাটন চাপো অথবা কথা বলো।"
+                  android:textColor="#F3E8FF"
+                  android:textSize="16sp"/>
+
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="👑 Phone Control Center"
+                  android:textColor="#FFD700"
+                  android:textSize="16sp"
+                  android:textStyle="bold"
+                  android:gravity="center"
+                  android:paddingTop="14dp"
+                  android:paddingBottom="8dp"/>
+
+              <GridLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:columnCount="3"
+                  android:rowCount="2"
+                  android:alignmentMode="alignMargins"
+                  android:useDefaultMargins="true">
+
+                  <Button android:id="@+id/btnFlash" android:text="Flashlight" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnWifi" android:text="Wi-Fi" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnBluetooth" android:text="Bluetooth" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnSettings" android:text="Settings" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnVolume" android:text="Volume+" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnWhatsApp" android:text="WhatsApp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+              </GridLayout>
+
+              <Button
+                  android:id="@+id/btnTalk"
+                  android:layout_width="match_parent"
+                  android:layout_height="56dp"
+                  android:layout_marginTop="14dp"
+                  android:background="@drawable/bg_neon_btn"
+                  android:text="🎤 Start Talking"
+                  android:textColor="#FFFFFF"
+                  android:textSize="18sp"
+                  android:textStyle="bold"/>
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/maya/ai/MainActivity.kt
+          package com.maya.ai
+
+          import android.content.Context
+          import android.content.Intent
+          import android.hardware.camera2.CameraManager
+          import android.media.AudioManager
+          import android.os.Bundle
+          import android.provider.Settings
+          import android.speech.RecognizerIntent
+          import android.speech.tts.TextToSpeech
+          import android.widget.Button
+          import android.widget.TextView
+          import androidx.appcompat.app.AppCompatActivity
+          import java.util.Locale
+
+          class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+              private lateinit var tvChat: TextView
+              private lateinit var tts: TextToSpeech
+              private var flashOn = false
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+
+                  tvChat = findViewById(R.id.tvChat)
+                  tts = TextToSpeech(this, this)
+
+                  findViewById<Button>(R.id.btnFlash).setOnClickListener { toggleFlash() }
+                  findViewById<Button>(R.id.btnWifi).setOnClickListener {
+                      startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                  }
+                  findViewById<Button>(R.id.btnBluetooth).setOnClickListener {
+                      startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                  }
+                  findViewById<Button>(R.id.btnSettings).setOnClickListener {
+                      startActivity(Intent(Settings.ACTION_SETTINGS))
+                  }
+                  findViewById<Button>(R.id.btnVolume).setOnClickListener {
+                      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                      audio.adjustVolume(AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                  }
+                  findViewById<Button>(R.id.btnWhatsApp).setOnClickListener {
+                      val launchIntent = packageManager.getLaunchIntentForPackage("com.whatsapp")
+                      if (launchIntent != null) startActivity(launchIntent)
+                      else speakAndShow("WhatsApp ইনস্টল করা নেই।")
+                  }
+                  findViewById<Button>(R.id.btnTalk).setOnClickListener { startVoiceInput() }
+              }
+
+              override fun onInit(status: Int) {
+                  if (status == TextToSpeech.SUCCESS) {
+                      tts.language = Locale("bn", "IN")
+                  }
+              }
+
+              private fun toggleFlash() {
+                  try {
+                      val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                      val cameraId = cm.cameraIdList[0]
+                      flashOn = !flashOn
+                      cm.setTorchMode(cameraId, flashOn)
+                      speakAndShow(if (flashOn) "ফ্ল্যাশলাইট অন করা হয়েছে।" else "ফ্ল্যাশলাইট অফ করা হয়েছে।")
+                  } catch (e: Exception) {
+                      speakAndShow("ফ্ল্যাশলাইট চালু করা যায়নি।")
+                  }
+              }
+
+              private fun startVoiceInput() {
+                  val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-IN")
+                  try {
+                      startActivityForResult(intent, 100)
+                  } catch (e: Exception) {
+                      speakAndShow("মাইক্রোফোন চালু করা যায়নি।")
+                  }
+              }
+
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == 100 && resultCode == RESULT_OK) {
+                      val result = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.get(0)?.lowercase() ?: ""
+                      tvChat.text = "তুমি: $result"
+                      when {
+                          result.contains("flash") || result.contains("লাইট") -> toggleFlash()
+                          result.contains("wifi") || result.contains("ওয়াইফাই") -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                          result.contains("whatsapp") || result.contains("হোয়াটসঅ্যাপ") -> {
+                              packageManager.getLaunchIntentForPackage("com.whatsapp")?.let { startActivity(it) }
+                          }
+                          else -> speakAndShow("আমি শুনলাম: $result। শীঘ্রই Groq AI ব্রেইন যুক্ত করা হবে!")
+                      }
+                  }
+              }
+
+              private fun speakAndShow(msg: String) {
+                  tvChat.text = "Maya: $msg"
+                  tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, null)
+              }
+
+              override fun onDestroy() {
+                  if (::tts.isInitialized) {
+                      tts.stop()
+                      tts.shutdown()
+                  }
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+      - name: Build Debug APK
+        run: gradle assembleDebug
+
+      - name: Upload MayaAI APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MayaAI-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
