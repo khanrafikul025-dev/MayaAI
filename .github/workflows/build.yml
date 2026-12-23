@@ -23,12 +23,13 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Generate Maya AI Android Project
+      - name: Generate Full Maya AI Android Project
         run: |
           mkdir -p app/src/main/java/com/maya/ai
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/xml
 
           cat << 'EOF' > settings.gradle
           pluginManagement {
@@ -74,8 +75,8 @@ jobs:
                   applicationId "com.maya.ai"
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 2
+                  versionName "2.0"
               }
               buildTypes {
                   release {
@@ -94,8 +95,23 @@ jobs:
               implementation 'androidx.core:core-ktx:1.13.1'
               implementation 'androidx.appcompat:appcompat:1.7.0'
               implementation 'com.google.android.material:material:1.12.0'
-              implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
           }
+          EOF
+
+          cat << 'EOF' > app/src/main/res/xml/accessibility_service_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:canPerformGestures="true"
+              android:description="@string/acc_desc" />
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Maya AI</string>
+              <string name="acc_desc">Maya AI needs Accessibility permission to lock your screen by voice.</string>
+          </resources>
           EOF
 
           cat << 'EOF' > app/src/main/AndroidManifest.xml
@@ -104,10 +120,13 @@ jobs:
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+
               <application
                   android:allowBackup="true"
-                  android:label="Maya AI"
+                  android:label="@string/app_name"
                   android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
+
                   <activity
                       android:name=".MainActivity"
                       android:exported="true">
@@ -116,6 +135,18 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+
+                  <service
+                      android:name=".MayaAccessibilityService"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
+                  </service>
               </application>
           </manifest>
           EOF
@@ -124,8 +155,8 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android">
               <solid android:color="#1A0B2E"/>
-              <stroke android:width="2dp" android:color="#B026FF"/>
-              <corners android:radius="18dp"/>
+              <stroke android:width="1.5dp" android:color="#B026FF"/>
+              <corners android:radius="16dp"/>
           </shape>
           EOF
 
@@ -133,7 +164,7 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android">
               <gradient android:startColor="#7B2CBF" android:endColor="#C77DFF" android:angle="0"/>
-              <corners android:radius="25dp"/>
+              <corners android:radius="28dp"/>
           </shape>
           EOF
 
@@ -144,98 +175,214 @@ jobs:
               android:layout_height="match_parent"
               android:orientation="vertical"
               android:background="#0B031A"
-              android:padding="16dp">
+              android:padding="14dp">
 
-              <TextView
+              <LinearLayout
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="Maya AI • Online"
-                  android:textColor="#FFFFFF"
-                  android:textSize="22sp"
-                  android:textStyle="bold"
-                  android:gravity="center"
-                  android:paddingBottom="12dp"/>
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical"
+                  android:paddingBottom="10dp">
 
-              <TextView
-                  android:id="@+id/tvChat"
+                  <TextView
+                      android:layout_width="0dp"
+                      android:layout_weight="1"
+                      android:layout_height="wrap_content"
+                      android:text="👑 Maya AI • Online"
+                      android:textColor="#FFFFFF"
+                      android:textSize="20sp"
+                      android:textStyle="bold"/>
+
+                  <Button
+                      android:id="@+id/btnApiConfig"
+                      android:layout_width="wrap_content"
+                      android:layout_height="36dp"
+                      android:text="AI Keys"
+                      android:textSize="12sp"
+                      android:textColor="#FFD700"
+                      android:background="@drawable/bg_neon_card"/>
+              </LinearLayout>
+
+              <ScrollView
                   android:layout_width="match_parent"
                   android:layout_height="0dp"
                   android:layout_weight="1"
                   android:background="@drawable/bg_neon_card"
-                  android:padding="16dp"
-                  android:text="Hello Rafikul! আমি Maya, তোমার AI Assistant! নিচের বাটন চাপো অথবা কথা বলো।"
-                  android:textColor="#F3E8FF"
-                  android:textSize="16sp"/>
+                  android:padding="14dp">
+
+                  <TextView
+                      android:id="@+id/tvChat"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:text="Hello Rafikul! আমি Maya, তোমার AI Assistant! ❤️\n\nনিচের Phone Control Center ব্যবহার করো, অথবা 'Start Talking' চেপে বাংলায় কথা বলো!\n(AI উত্তর ও সুন্দর ভয়েসের জন্য ওপরে 'AI Keys' বাটনে তোমার Groq ও ElevenLabs Key বসাতে পারো।)"
+                      android:textColor="#F3E8FF"
+                      android:textSize="15sp"
+                      android:lineSpacingExtra="4dp"/>
+              </ScrollView>
 
               <TextView
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:text="👑 Phone Control Center"
                   android:textColor="#FFD700"
-                  android:textSize="16sp"
+                  android:textSize="15sp"
                   android:textStyle="bold"
                   android:gravity="center"
-                  android:paddingTop="14dp"
-                  android:paddingBottom="8dp"/>
+                  android:paddingTop="12dp"
+                  android:paddingBottom="6dp"/>
 
               <GridLayout
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:columnCount="3"
-                  android:rowCount="2"
-                  android:alignmentMode="alignMargins"
+                  android:rowCount="3"
                   android:useDefaultMargins="true">
 
-                  <Button android:id="@+id/btnFlash" android:text="Flashlight" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
-                  <Button android:id="@+id/btnWifi" android:text="Wi-Fi" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
-                  <Button android:id="@+id/btnBluetooth" android:text="Bluetooth" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
-                  <Button android:id="@+id/btnSettings" android:text="Settings" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
-                  <Button android:id="@+id/btnVolume" android:text="Volume+" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
-                  <Button android:id="@+id/btnWhatsApp" android:text="WhatsApp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnLock" android:text="🔒 Lock" android:textSize="12sp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnFlash" android:text="🔦 Flash" android:textSize="12sp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnVolume" android:text="🔊 Vol+" android:textSize="12sp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+
+                  <Button android:id="@+id/btnWhatsApp" android:text="📱 WhatsApp" android:textSize="12sp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnWifi" android:text="📶 Wi-Fi" android:textSize="12sp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnBluetooth" android:text="🔵 BT" android:textSize="12sp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+
+                  <Button android:id="@+id/btnSettings" android:text="⚙️ Settings" android:textSize="12sp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnCall" android:text="📞 Call" android:textSize="12sp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
+                  <Button android:id="@+id/btnSms" android:text="💬 SMS" android:textSize="12sp" android:textColor="#FFF" android:background="@drawable/bg_neon_card" android:layout_width="0dp" android:layout_columnWeight="1"/>
               </GridLayout>
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:orientation="horizontal"
+                  android:layout_marginTop="10dp"
+                  android:gravity="center_vertical">
+
+                  <EditText
+                      android:id="@+id/etPrompt"
+                      android:layout_width="0dp"
+                      android:layout_weight="1"
+                      android:layout_height="48dp"
+                      android:hint="Ask Maya..."
+                      android:textColorHint="#BB86FC"
+                      android:textColor="#FFFFFF"
+                      android:background="@drawable/bg_neon_card"
+                      android:paddingHorizontal="14dp"
+                      android:layout_marginEnd="8dp"/>
+
+                  <Button
+                      android:id="@+id/btnSend"
+                      android:layout_width="56dp"
+                      android:layout_height="48dp"
+                      android:text="➤"
+                      android:textColor="#FFFFFF"
+                      android:textSize="18sp"
+                      android:background="@drawable/bg_neon_btn"/>
+              </LinearLayout>
 
               <Button
                   android:id="@+id/btnTalk"
                   android:layout_width="match_parent"
-                  android:layout_height="56dp"
-                  android:layout_marginTop="14dp"
+                  android:layout_height="52dp"
+                  android:layout_marginTop="10dp"
                   android:background="@drawable/bg_neon_btn"
                   android:text="🎤 Start Talking"
                   android:textColor="#FFFFFF"
-                  android:textSize="18sp"
+                  android:textSize="17sp"
                   android:textStyle="bold"/>
           </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/maya/ai/MayaAccessibilityService.kt
+          package com.maya.ai
+
+          import android.accessibilityservice.AccessibilityService
+          import android.os.Build
+          import android.view.accessibility.AccessibilityEvent
+
+          class MayaAccessibilityService : AccessibilityService() {
+              companion object {
+                  var instance: MayaAccessibilityService? = null
+              }
+
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  instance = this
+              }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+              override fun onInterrupt() {}
+
+              override fun onDestroy() {
+                  instance = null
+                  super.onDestroy()
+              }
+
+              fun lockScreenNow(): Boolean {
+                  return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+                  } else {
+                      false
+                  }
+              }
+          }
           EOF
 
           cat << 'EOF' > app/src/main/java/com/maya/ai/MainActivity.kt
           package com.maya.ai
 
+          import android.app.AlertDialog
           import android.content.Context
           import android.content.Intent
           import android.hardware.camera2.CameraManager
           import android.media.AudioManager
+          import android.media.MediaPlayer
+          import android.net.Uri
           import android.os.Bundle
           import android.provider.Settings
           import android.speech.RecognizerIntent
           import android.speech.tts.TextToSpeech
           import android.widget.Button
+          import android.widget.EditText
+          import android.widget.LinearLayout
           import android.widget.TextView
           import androidx.appcompat.app.AppCompatActivity
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.io.BufferedReader
+          import java.io.File
+          import java.io.FileOutputStream
+          import java.io.InputStreamReader
+          import java.io.OutputStreamWriter
+          import java.net.HttpURLConnection
+          import java.net.URL
           import java.util.Locale
 
           class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
               private lateinit var tvChat: TextView
+              private lateinit var etPrompt: EditText
               private lateinit var tts: TextToSpeech
               private var flashOn = false
+              private val prefs by lazy { getSharedPreferences("maya_prefs", MODE_PRIVATE) }
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   setContentView(R.layout.activity_main)
 
                   tvChat = findViewById(R.id.tvChat)
+                  etPrompt = findViewById(R.id.etPrompt)
                   tts = TextToSpeech(this, this)
 
+                  findViewById<Button>(R.id.btnApiConfig).setOnClickListener { showApiDialog() }
+                  findViewById<Button>(R.id.btnLock).setOnClickListener { lockPhone() }
                   findViewById<Button>(R.id.btnFlash).setOnClickListener { toggleFlash() }
+                  findViewById<Button>(R.id.btnVolume).setOnClickListener {
+                      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                      audio.adjustVolume(AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                  }
+                  findViewById<Button>(R.id.btnWhatsApp).setOnClickListener {
+                      openApp("com.whatsapp", "WhatsApp")
+                  }
                   findViewById<Button>(R.id.btnWifi).setOnClickListener {
                       startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
                   }
@@ -245,14 +392,18 @@ jobs:
                   findViewById<Button>(R.id.btnSettings).setOnClickListener {
                       startActivity(Intent(Settings.ACTION_SETTINGS))
                   }
-                  findViewById<Button>(R.id.btnVolume).setOnClickListener {
-                      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                      audio.adjustVolume(AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                  findViewById<Button>(R.id.btnCall).setOnClickListener {
+                      startActivity(Intent(Intent.ACTION_DIAL))
                   }
-                  findViewById<Button>(R.id.btnWhatsApp).setOnClickListener {
-                      val launchIntent = packageManager.getLaunchIntentForPackage("com.whatsapp")
-                      if (launchIntent != null) startActivity(launchIntent)
-                      else speakAndShow("WhatsApp ইনস্টল করা নেই।")
+                  findViewById<Button>(R.id.btnSms).setOnClickListener {
+                      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:")))
+                  }
+                  findViewById<Button>(R.id.btnSend).setOnClickListener {
+                      val q = etPrompt.text.toString().trim()
+                      if (q.isNotEmpty()) {
+                          etPrompt.setText("")
+                          handleCommand(q)
+                      }
                   }
                   findViewById<Button>(R.id.btnTalk).setOnClickListener { startVoiceInput() }
               }
@@ -263,65 +414,34 @@ jobs:
                   }
               }
 
-              private fun toggleFlash() {
-                  try {
-                      val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-                      val cameraId = cm.cameraIdList[0]
-                      flashOn = !flashOn
-                      cm.setTorchMode(cameraId, flashOn)
-                      speakAndShow(if (flashOn) "ফ্ল্যাশলাইট অন করা হয়েছে।" else "ফ্ল্যাশলাইট অফ করা হয়েছে।")
-                  } catch (e: Exception) {
-                      speakAndShow("ফ্ল্যাশলাইট চালু করা যায়নি।")
+              private fun showApiDialog() {
+                  val layout = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(50, 30, 50, 10)
                   }
-              }
-
-              private fun startVoiceInput() {
-                  val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-IN")
-                  try {
-                      startActivityForResult(intent, 100)
-                  } catch (e: Exception) {
-                      speakAndShow("মাইক্রোফোন চালু করা যায়নি।")
+                  val etGroq = EditText(this).apply {
+                      hint = "Groq API Key (gsk_...)"
+                      setText(prefs.getString("groq_key", ""))
                   }
-              }
-
-              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-                  super.onActivityResult(requestCode, resultCode, data)
-                  if (requestCode == 100 && resultCode == RESULT_OK) {
-                      val result = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.get(0)?.lowercase() ?: ""
-                      tvChat.text = "তুমি: $result"
-                      when {
-                          result.contains("flash") || result.contains("লাইট") -> toggleFlash()
-                          result.contains("wifi") || result.contains("ওয়াইফাই") -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
-                          result.contains("whatsapp") || result.contains("হোয়াটসঅ্যাপ") -> {
-                              packageManager.getLaunchIntentForPackage("com.whatsapp")?.let { startActivity(it) }
-                          }
-                          else -> speakAndShow("আমি শুনলাম: $result। শীঘ্রই Groq AI ব্রেইন যুক্ত করা হবে!")
-                      }
+                  val etElKey = EditText(this).apply {
+                      hint = "ElevenLabs API Key (Optional)"
+                      setText(prefs.getString("el_key", ""))
                   }
-              }
-
-              private fun speakAndShow(msg: String) {
-                  tvChat.text = "Maya: $msg"
-                  tts.speak(msg, TextToSpeech.QUEUE_FLUSH, null, null)
-              }
-
-              override fun onDestroy() {
-                  if (::tts.isInitialized) {
-                      tts.stop()
-                      tts.shutdown()
+                  val etElVoice = EditText(this).apply {
+                      hint = "ElevenLabs Voice ID (Optional)"
+                      setText(prefs.getString("el_voice", ""))
                   }
-                  super.onDestroy()
-              }
-          }
-          EOF
+                  layout.addView(etGroq)
+                  layout.addView(etElKey)
+                  layout.addView(etElVoice)
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
-
-      - name: Upload MayaAI APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: MayaAI-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+                  AlertDialog.Builder(this)
+                      .setTitle("AI Keys (Groq & ElevenLabs)")
+                      .setView(layout)
+                      .setPositiveButton("Save") { _, _ ->
+                          prefs.edit()
+                              .putString("groq_key", etGroq.text.toString().trim())
+                              .putString("el_key", etElKey.text.toString().trim())
+                              .putString("el_voice", etElVoice.text.toString().trim())
+                              .apply()
+                          appendChat("Maya", "✅ API Keys সেভ করা হয়েছ
